@@ -177,6 +177,7 @@ textarea.inp{min-height:0;font:inherit;font-size:16px;resize:vertical}
 .dobra[open]>summary::after{content:'▴'}
 .dobra>*:not(summary){margin-left:18px;margin-right:18px}
 .dobra[open]{padding-bottom:16px}
+.xch{margin-left:8px;font-size:13px;opacity:.85;border-left:1px solid currentColor;padding-left:8px}
 .brd{background:var(--rose);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0}
 .brd.fiad{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px;background:#fff4e5;border-color:#f3d2a6}
 #ffp{grid-template-columns:repeat(5,minmax(0,1fr))}#ffp button{padding:4px 2px;font-size:14px}
@@ -299,7 +300,7 @@ function viewDia0(){
    <div class="acts"><button class="btn in" data-act="novo-e">+ Entrada</button><button class="btn outb" data-act="novo-s">− Saída</button></div>
   </section>
   <div class="grid">
-   <section class="card"><h2>Lançamentos do dia</h2>${its.length?its.map(linha).join(''):'<p class="empty">Nenhum lançamento neste dia. Toque em “+ Entrada” para registrar um atendimento.</p>'}</section>
+   <section class="card"><h2>Lançamentos do dia</h2>${its.length?its.map(linha).join('')+'<p class="note" style="margin-top:10px">Errou? Toque no lançamento para corrigir ou excluir.</p>':'<p class="empty">Nenhum lançamento neste dia. Toque em “+ Entrada” para registrar um atendimento.</p>'}</section>
    <div style="display:grid;gap:16px">
     ${docData('receber/lista').itens.length?cardReceber():''}
     <details class="card dobra" data-dobra="fp"${dobras.fp?' open':''}><summary><span><b>Por forma de pagamento</b><small>${Object.entries(r.fp).filter(([k,v])=>v>0).map(([k,v])=>FP[k]+' '+brl(v)).join(' · ')||'Nada lançado ainda'}</small></span></summary>${bars(Object.fromEntries(Object.entries(r.fp).map(([k,v])=>[FP[k],v])))}</details>
@@ -558,7 +559,7 @@ function cardAg(a){const off=a.st==='feito'||a.st==='canc'||a.st==='falt',k=`dat
   ${stMenu===a.id?`<div class="aga">${['ag','env','conf','canc','falt'].map(s=>`<button class="btn ${s===a.st?'in':'ghost'}" data-sset="${s}" ${k}>${ST[s]}</button>`).join('')}</div>`:''}
   ${off?'':`<div class="aga ag2">${waBtn(a,'WhatsApp')}<button class="btn in" data-ast="feito" ${k}>Atendida → caixa</button></div>
   <button class="lnk amais" data-amais="${esc(a.id)}">${agMais===a.id?'Menos opções ▴':'Mais opções ▾'}</button>
-  ${agMais===a.id?`<div class="aga"><button class="btn ghost" data-ast="conf" ${k}>Confirmou</button><button class="btn ghost" data-ast="reag" ${k}>Reagendar</button><button class="btn ghost" data-ast="canc" ${k}>Cancelou</button><button class="btn ghost" data-ast="falt" ${k}>Faltou</button><button class="btn ghost" data-afi="${esc(a.id)}" data-ad="${esc(a.d)}">Ficha da cliente</button></div>`:''}`}</div>`}
+  ${agMais===a.id?`<div class="aga"><button class="btn ghost" data-ast="conf" ${k}>Confirmou</button><button class="btn ghost" data-ast="reag" ${k}>Reagendar</button><button class="btn ghost" data-ast="canc" ${k}>Cancelou</button><button class="btn ghost" data-ast="falt" ${k}>Faltou</button><button class="btn ghost" data-afi="${esc(a.id)}" data-ad="${esc(a.d)}">Ficha da cliente</button><button class="btn ghost" data-aedit="${esc(a.id)}" data-ad="${esc(a.d)}">Alterar ou excluir</button></div>`:''}`}</div>`}
 function viewConf(){
   const t=hoje(),am=addDia(t,1),its=agDoDia(confDia).filter(a=>a.st!=='canc'&&a.st!=='feito'&&a.st!=='falt');
   const feitos=its.filter(a=>a.st!=='ag').length,prox=its.find(a=>a.st==='ag'&&fone(a.tel)),conf=its.filter(a=>a.st==='conf').length;
@@ -769,7 +770,7 @@ function render(){
 
 /* ---------- formulário ---------- */
 function abrir(t,item){
-  form=item?clone(item):{id:uid(),t,d:dia,desc:'',cli:'',val:'',fp:'',cat:'',sel:[]};
+  form=item?Object.assign(clone(item),{t:item.t||t}):{id:uid(),t,d:dia,desc:'',cli:'',val:'',fp:'',cat:'',sel:[]};
   form.novo=!item;form.open=null;form.usab=false;form.usad=false;form.abfic=false;form.fpOrig=item?item.fp:'';form.dupOk='';form.sel=item&&Array.isArray(item.servs)?item.servs.map(x=>({k:cfg.servicos.findIndex(s=>s.n===x.n),n:x.n,t:x.t||'',p:Number(x.p)||0})):[];delArm=false;
   if(form.t==='a'&&item){form.cli=item.nome;form.origD=item.d}
   $('#fdesc').value=form.desc||'';$('#fcli').value=form.cli||'';$('#ftel').value=form.tel||'';$('#fhora').value=form.h||'';
@@ -804,12 +805,12 @@ function pintaForm(){setTimeout(pintaBrinde,0);setTimeout(pintaAgDia,0);{const c
   $('#ffp').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fp===form.fp));
   $('#fchipl').textContent=e?'Serviços (toque em um ou mais)':'Saída do caixa (produtos e contas vão na aba Gastos)';
   $('#fdescl').textContent=e?'Outro serviço (se não estiver nos botões)':'Descrição (opcional)';$('#fdescbox').style.display=e&&form.sel.length?'none':'';$('#fclibox').style.display=e?'':'none';
-  const chip=([s,k])=>{const on=form.sel.find(x=>x.k===k),ab=form.open===k&&!on;return `<button class="chip${ab?' abr':''}" data-chip="${k}" aria-pressed="${!!on}">${on?'✓ ':''}${esc(s.n)}${on&&on.t?' '+esc(on.t):''}${s.tams&&!on?' ▾':(on&&on.p?`<small>${brl(on.p)}</small>`:(s.p?`<small>${brl(s.p)}</small>`:''))}</button>`};
+  const chip=([s,k])=>{const on=form.sel.find(x=>x.k===k),ab=form.open===k&&!on;return `<button class="chip${ab?' abr':''}" data-chip="${k}" aria-pressed="${!!on}">${on?'✓ ':''}${esc(s.n)}${on&&on.t?' '+esc(on.t):''}${s.tams&&!on?' ▾':(on&&on.p?`<small>${brl(on.p)}</small>`:(s.p?`<small>${brl(s.p)}</small>`:''))}${on?'<span class="xch" aria-hidden="true">✕</span>':''}</button>`};
   const L=cfg.servicos.map((s,k)=>[s,k]),so=form.open!=null?cfg.servicos[form.open]:null;
   const tr=so&&so.tams?`<div class="tamrow" id="ftamrow"><span class="lbl">Escolha o tamanho do cabelo — ${esc(so.n)}:</span>${TAMS.filter(t=>t in so.tams).map(t=>`<button class="chip" data-tam="${t}" aria-pressed="${form.sel.some(x=>x.k===form.open&&x.t===t)}">${t}${so.tams[t]?`<small>${brl(so.tams[t])}</small>`:''}</button>`).join('')}</div>`:'';
   const sim=L.filter(([s])=>!s.combo),com=L.filter(([s])=>s.combo),opC=so&&so.combo;
   $('#fchips').innerHTML=e?sim.map(chip).join('')+(opC?'':tr)+(com.length?'<span class="lbl" style="width:100%;margin-top:4px">Combos</span>'+com.map(chip).join(''):'')+(opC?tr:'')
-    +(form.sel.length>1?`<span class="note" style="width:100%;margin:4px 0 0">${form.sel.length} serviços escolhidos. Para tirar um, toque nele de novo (nos que têm tamanho, toque no tamanho marcado).</span>`:'')
+    +(form.sel.length?`<span class="note" style="width:100%;margin:4px 0 0">${form.sel.length>1?form.sel.length+' serviços escolhidos. ':''}Para tirar um serviço, toque nele (✕). Para trocar o tamanho, tire e escolha de novo.</span>`:'')
     :cfg.cats.map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${c===form.cat}">${esc(c)}</button>`).join('');
 }
 function updSel(){$('#fdesc').value=form.sel.map(x=>x.n+(x.t?' '+x.t:'')).join(' + ');const tot=form.sel.reduce((a,x)=>a+(Number(x.p)||0),0);
@@ -874,8 +875,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.t&&form){form.t=b.dataset.t;form.sel=[];form.fp='';form.cat='';pintaForm();return}
   if(b.dataset.fp&&form){form.fp=b.dataset.fp;$('#ffpbox').classList.remove('falta');pintaForm();return}
   if(b.dataset.chip!=null&&form){const k=+b.dataset.chip,s=cfg.servicos[k];if(!s)return;
-    if(s.tams){const had=form.sel.findIndex(x=>x.k===k);if(had>=0&&form.open!==k){form.open=k;pintaForm();return}form.open=form.open===k?null:k;pintaForm();if(form.open!=null)setTimeout(()=>{const r=$('#ftamrow');if(r)r.scrollIntoView({block:'nearest',behavior:'smooth'})},30);return}
-    const i=form.sel.findIndex(x=>x.k===k);i>=0?form.sel.splice(i,1):form.sel.push({k,n:s.n,t:'',p:s.p||0});form.open=null;updSel();return}
+    if(s.tams){const had=form.sel.findIndex(x=>x.k===k);if(had>=0){form.sel=form.sel.filter(x=>x.k!==k);form.open=null;updSel();toast(s.n+' retirado');return}form.open=form.open===k?null:k;pintaForm();if(form.open!=null)setTimeout(()=>{const r=$('#ftamrow');if(r)r.scrollIntoView({block:'nearest',behavior:'smooth'})},30);return}
+    const i=form.sel.findIndex(x=>x.k===k);if(i>=0){form.sel.splice(i,1);toast(s.n+' retirado')}else form.sel.push({k,n:s.n,t:'',p:s.p||0});form.open=null;updSel();return}
   if(b.dataset.tam&&form&&form.open!=null){const k=form.open,s=cfg.servicos[k],t=b.dataset.tam,had=form.sel.find(x=>x.k===k);
     form.sel=form.sel.filter(x=>x.k!==k);if(!had||had.t!==t)form.sel.push({k,n:s.n,t,p:Number(s.tams[t])||0});form.open=null;updSel();return}
   if(b.dataset.cat!=null&&form){form.cat=b.dataset.cat;$('#fsvcbox').classList.remove('falta');pintaForm();return}
